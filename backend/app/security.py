@@ -258,7 +258,9 @@ def _cli() -> None:
         print(generate_encryption_key())
         return
 
-    if len(sys.argv) >= 3:
+    if len(sys.argv) >= 3 and sys.argv[2] == "--stdin":
+        pw = sys.stdin.read().rstrip("\r\n")
+    elif len(sys.argv) >= 3:
         pw = sys.argv[2]
     else:
         pw = getpass.getpass("请输入主密码: ")

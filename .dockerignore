@@ -1,0 +1,33 @@
+# Git & docs
+.git
+.gitignore
+agent.md
+PROGRESS.md
+README.md
+Caddyfile.example
+
+# Secrets & runtime data (NEVER bake into image)
+.env
+.env.*
+data
+*.db
+*.db-wal
+*.db-shm
+
+# Local virtualenvs & caches
+.venv
+venv
+backend/.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+
+# Frontend heavy dependencies (keep frontend/dist for lightweight 2G build!)
+frontend/node_modules
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode
+.idea

@@ -1,0 +1,26 @@
+services:
+  card-vault:
+    image: card-vault:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: card-vault
+    restart: unless-stopped
+    env_file:
+      - .env
+    # 默认仅监听 127.0.0.1，防止 8000 端口公网裸奔：
+    # - 配合 Caddy 自动 HTTPS 或 tailscale serve 时：保持 BIND_HOST=127.0.0.1
+    # - 配合 Tailscale IP HTTP 直连时：在 .env 中设置 BIND_HOST=<你的Tailscale IP>
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${APP_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    # 保护 2 核 2G 宿主机：单进程常驻仅约 50~80MB，上限封顶 512MB
+    mem_limit: 512m
+    memswap_limit: 768m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

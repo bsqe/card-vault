@@ -1,0 +1,10 @@
+# 自有域名 + Caddy 自动 HTTPS 最简配置模板
+# 使用方式：
+# 1. 在域名 DNS 后台将 vault.yourdomain.com 的 A 记录指向服务器公网 IP
+# 2. 将下方域名改为你的真实域名，复制到 /etc/caddy/Caddyfile 并执行 sudo systemctl reload caddy
+# 3. 在项目 .env 中保持 BIND_HOST=127.0.0.1 并将 COOKIE_SECURE=true 后重启容器
+
+vault.yourdomain.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8000
+}

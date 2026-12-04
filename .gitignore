@@ -6,6 +6,7 @@ data/
 *.db
 *.db-wal
 *.db-shm
+deploy.tar.gz
 
 # Python
 __pycache__/

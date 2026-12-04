@@ -45,12 +45,19 @@ class Settings:
     webp_quality: int
 
 
+def _strip_wrapping_quotes(value: str) -> str:
+    text = value.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"'}:
+        return text[1:-1].strip()
+    return text
+
+
 def load_settings() -> tuple[Settings, Fernet]:
     env_file = PROJECT_ROOT / ".env"
     if env_file.is_file():
-        load_dotenv(env_file, override=False)
+        load_dotenv(env_file, override=False, encoding="utf-8-sig")
 
-    raw_hash = os.getenv("MASTER_PASSWORD_HASH", "").strip()
+    raw_hash = _strip_wrapping_quotes(os.getenv("MASTER_PASSWORD_HASH", ""))
     raw_plain = os.getenv("MASTER_PASSWORD", "")
 
     if raw_hash:
@@ -63,7 +70,7 @@ def load_settings() -> tuple[Settings, Fernet]:
             "未配置登录主密码：请在 .env 或环境变量中设置 MASTER_PASSWORD_HASH 或 MASTER_PASSWORD。"
         )
 
-    encryption_key = os.getenv("ENCRYPTION_KEY", "").strip()
+    encryption_key = _strip_wrapping_quotes(os.getenv("ENCRYPTION_KEY", ""))
     if not encryption_key:
         raise RuntimeError(
             "未配置 ENCRYPTION_KEY：请运行 `cd backend && python -m app.security gen-key` 生成并配置。"
