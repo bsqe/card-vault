@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,6 +11,8 @@ from app.config import load_settings
 from app.db import init_db
 from app.routers import auth, cards, media
 from app.security import LoginRateLimiter
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 @asynccontextmanager
@@ -57,6 +60,11 @@ def serve_frontend(full_path: str, request: Request) -> FileResponse:
     if full_path:
         candidate = (base / full_path).resolve()
         if base in candidate.parents and candidate.is_file():
-            return FileResponse(candidate)
+            headers = (
+                {"Cache-Control": "public, max-age=31536000, immutable"}
+                if full_path.startswith("assets/")
+                else {"Cache-Control": "no-cache"}
+            )
+            return FileResponse(candidate, headers=headers)
 
-    return FileResponse(index_file)
+    return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
