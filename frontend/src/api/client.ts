@@ -6,6 +6,22 @@ import type {
   RevealPasswordResponse,
   TagListResponse,
 } from "../types/card";
+import type {
+  CredentialFormPayload,
+  CredentialListResponse,
+  CredentialMetaResponse,
+  CredentialRecord,
+  RevealCredentialResponse,
+} from "../types/credential";
+import type {
+  PlanActionResponse,
+  PlanFormPayload,
+  PlanListResponse,
+  PlanRecord,
+  PlanStatusFilter,
+  PlanSummaryResponse,
+  PlanTagListResponse,
+} from "../types/plan";
 
 export class ApiError extends Error {
   status: number;
@@ -152,6 +168,168 @@ export function deleteCard(cardId: number): Promise<{ deleted: boolean; id: numb
 
 export function revealCardPassword(cardId: number): Promise<RevealPasswordResponse> {
   return requestJson<RevealPasswordResponse>(`/api/cards/${cardId}/reveal`, {
+    method: "POST",
+  });
+}
+
+// =====================================================================
+// Independent Encrypted Credentials API
+// =====================================================================
+
+export function fetchCredentials(
+  q: string,
+  category: string,
+  tag: string
+): Promise<CredentialListResponse> {
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  if (category.trim()) params.set("category", category.trim());
+  if (tag.trim()) params.set("tag", tag.trim());
+  const query = params.toString();
+  return requestJson<CredentialListResponse>(
+    query ? `/api/credentials?${query}` : "/api/credentials",
+    { method: "GET" }
+  );
+}
+
+export function fetchCredentialsMeta(): Promise<CredentialMetaResponse> {
+  return requestJson<CredentialMetaResponse>("/api/credentials/meta", { method: "GET" });
+}
+
+export function createCredential(payload: CredentialFormPayload): Promise<CredentialRecord> {
+  return requestJson<CredentialRecord>("/api/credentials", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: payload.title,
+      category: payload.category,
+      account: payload.account,
+      secret: payload.secret,
+      extra: payload.extra,
+      url: payload.url,
+      tags: payload.tags,
+      notes: payload.notes,
+    }),
+  });
+}
+
+export function updateCredential(
+  credentialId: number,
+  payload: CredentialFormPayload
+): Promise<CredentialRecord> {
+  return requestJson<CredentialRecord>(`/api/credentials/${credentialId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: payload.title,
+      category: payload.category,
+      account: payload.account,
+      secret: payload.secret,
+      extra: payload.extra,
+      clear_secret: payload.clearSecret,
+      clear_extra: payload.clearExtra,
+      url: payload.url,
+      tags: payload.tags,
+      notes: payload.notes,
+    }),
+  });
+}
+
+export function deleteCredential(
+  credentialId: number
+): Promise<{ deleted: boolean; id: number }> {
+  return requestJson<{ deleted: boolean; id: number }>(`/api/credentials/${credentialId}`, {
+    method: "DELETE",
+  });
+}
+
+export function revealCredential(credentialId: number): Promise<RevealCredentialResponse> {
+  return requestJson<RevealCredentialResponse>(`/api/credentials/${credentialId}/reveal`, {
+    method: "POST",
+  });
+}
+
+// =====================================================================
+// Plans & Reminders API
+// =====================================================================
+
+export function fetchPlans(
+  status: PlanStatusFilter,
+  q: string,
+  tag: string
+): Promise<PlanListResponse> {
+  const params = new URLSearchParams();
+  params.set("status", status);
+  if (q.trim()) params.set("q", q.trim());
+  if (tag.trim()) params.set("tag", tag.trim());
+  return requestJson<PlanListResponse>(`/api/plans?${params.toString()}`, { method: "GET" });
+}
+
+export function fetchPlansSummary(): Promise<PlanSummaryResponse> {
+  return requestJson<PlanSummaryResponse>("/api/plans/summary", { method: "GET" });
+}
+
+export function fetchPlanTags(): Promise<PlanTagListResponse> {
+  return requestJson<PlanTagListResponse>("/api/plans/tags", { method: "GET" });
+}
+
+export function createPlan(payload: PlanFormPayload): Promise<PlanRecord> {
+  return requestJson<PlanRecord>("/api/plans", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: payload.title,
+      description: payload.description,
+      tags: payload.tags,
+      priority: payload.priority,
+      remind_at: payload.remindAt,
+      repeat_days: payload.repeatDays,
+    }),
+  });
+}
+
+export function updatePlan(planId: number, payload: PlanFormPayload): Promise<PlanRecord> {
+  return requestJson<PlanRecord>(`/api/plans/${planId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: payload.title,
+      description: payload.description,
+      tags: payload.tags,
+      priority: payload.priority,
+      remind_at: payload.remindAt,
+      repeat_days: payload.repeatDays,
+    }),
+  });
+}
+
+export function completePlan(
+  planId: number,
+  stopRepeat = false
+): Promise<PlanActionResponse> {
+  return requestJson<PlanActionResponse>(`/api/plans/${planId}/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stop_repeat: stopRepeat }),
+  });
+}
+
+export function snoozePlan(planId: number, days: number): Promise<PlanActionResponse> {
+  return requestJson<PlanActionResponse>(`/api/plans/${planId}/snooze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ days }),
+  });
+}
+
+export function deletePlan(planId: number): Promise<{ deleted: boolean; id: number }> {
+  return requestJson<{ deleted: boolean; id: number }>(`/api/plans/${planId}`, {
+    method: "DELETE",
+  });
+}
+
+export function sendTestNotify(): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>("/api/plans/test-notify", {
     method: "POST",
   });
 }

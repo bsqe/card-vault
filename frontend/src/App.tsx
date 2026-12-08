@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getAuthStatus, setUnauthorizedHandler } from "./api/client";
-import { GalleryPage } from "./pages/GalleryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { WorkspacePage } from "./pages/WorkspacePage";
 
 type AuthState = "checking" | "locked" | "unlocked";
 
@@ -51,5 +51,5 @@ export default function App() {
     return <LoginPage onSuccess={() => setAuthState("unlocked")} />;
   }
 
-  return <GalleryPage onLoggedOut={lockVault} />;
+  return <WorkspacePage onLoggedOut={lockVault} />;
 }

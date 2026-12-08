@@ -1,10 +1,10 @@
-# 站卡密盒 · 个人网站卡片与加密账密管理工具
+# 站卡密盒 · 个人网站卡片、加密账密与计划提醒管理工具
 
-轻量级、手机与电脑数据互通的个人网站收藏 + 预览图画廊 + 加密账密管理工具，专为 **2 核 2G 轻量 Linux 服务器**设计。
+轻量级、手机与电脑数据互通的个人三栏目私密效率中枢（**网站收藏画廊 + 独立加密账密库 + 目标计划与微信提醒**），专为 **2 核 2G 轻量 Linux 服务器**设计。
 
-- **极致轻量**：FastAPI 单进程托管前端静态资源 + 原生 SQLite（WAL）+ 本地 WebP 图片存储，**零数据库/缓存中间件**，容器常驻内存约 **50~80 MB**。
-- **默认安全**：单人主密码 `scrypt` 哈希登录 + `HttpOnly` 会话 Cookie + 防爆破限流；密码使用独立 `ENCRYPTION_KEY`（Fernet）加密落库，列表绝不吐明文，仅点击显隐/复制时按需单条解密；私有封面截图受登录态保护。
-- **全端顺手**：桌面多列视觉卡片画廊 + 手机单列布局 + 基础 PWA；新建/编辑支持本地选图、拖拽和 **`Ctrl+V` 粘贴截图**（自动压缩 ≤ 900px 转 WebP）；一键复制账密内置非 HTTPS 局域网/HTTP 降级兜底。
+- **极致轻量**：FastAPI 单进程托管前端静态资源 + 原生 SQLite（WAL）+ 本地 WebP 图片存储 + 进程内轻量 `asyncio` 提醒巡检，**零数据库/缓存/队列中间件**，容器常驻内存约 **40~80 MB**。
+- **默认安全**：单人主密码 `scrypt` 哈希登录 + `HttpOnly` 会话 Cookie + 防爆破限流；所有密码/密钥及加密附加信息均用独立 `ENCRYPTION_KEY`（Fernet）加密落库，列表绝不吐明文，仅点击显隐/复制时按需单条解密；私有封面截图受登录态保护。
+- **三栏全端顺手**：桌面顶部三栏 Tab / 手机底部单手 Tab；网站收藏支持 `Ctrl+V` 贴图压缩转 WebP；独立账密库内置本地强密码生成器与一键复制（含非 HTTPS 降级兜底）；计划体系支持「**N 天后提醒**」「**任意 N 天循环**」「一键顺延」及「**站内红点 + 微信推送双层提醒**」。
 
 ---
 
@@ -218,23 +218,55 @@ echo "备份完成：${BACKUP_DIR}/card-vault-data-${STAMP}.tar.gz"
 
 ### 3. 修改主密码
 
-> **注意**：只替换 `MASTER_PASSWORD_HASH`，**绝对不要修改 `ENCRYPTION_KEY`**！
+> **注意**：只替换 `MASTER_PASSWORD_HASH`，**绝对不要修改 `ENCRYPTION_KEY`**！下面直接用容器内 Python 写入，避免 Bash 误转义哈希中的 `$`：
 
 ```bash
-cd /opt/card-vault
-read -rsp "请输入新主密码: " NEW_PW && echo ""
-read -rsp "请再次输入确认: " NEW_PW2 && echo ""
-[ -n "$NEW_PW" ] && [ "$NEW_PW" = "$NEW_PW2" ] || { echo "错误：密码为空或两次不一致"; exit 1; }
+sudo docker run --rm -it -v /opt/card-vault/.env:/tmp/.env card-vault:latest python -c '
+import getpass
+from pathlib import Path
+from app.security import hash_password
 
-NEW_HASH=$(printf '%s' "$NEW_PW" | docker run --rm -i card-vault:latest python -m app.security hash-password --stdin)
-unset NEW_PW NEW_PW2
+p1 = getpass.getpass("请输入新主密码: ")
+p2 = getpass.getpass("请再次输入确认: ")
+if not p1 or p1 != p2:
+    raise SystemExit("错误：密码为空或两次不一致")
+h = hash_password(p1)
+f = Path("/tmp/.env")
+lines = [l for l in f.read_text("utf-8").splitlines() if not l.startswith("MASTER_PASSWORD_HASH=")]
+lines.insert(0, "MASTER_PASSWORD_HASH=\x27" + h + "\x27")
+f.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print("OK: 密码已更新，哈希长度 =", len(h))
+'
 
-# 用新哈希替换 .env 中的 MASTER_PASSWORD_HASH 后重启容器
-sed -i "s|^MASTER_PASSWORD_HASH=.*|MASTER_PASSWORD_HASH='${NEW_HASH}'|" .env
-docker compose up -d --force-recreate
+# 重启容器生效（如使用了 docker-compose.tls.yml 请一并带上 -f docker-compose.tls.yml）
+cd /opt/card-vault && sudo docker compose up -d --force-recreate
 ```
 
-### 4. 可选：在充裕内存环境或 CI 中直接全量构建
+### 4. 配置「计划体系」微信主动提醒推送（选配）
+
+不配置时默认仅开启**站内红点角标与到期顶部横幅**；若希望关闭浏览器后手机微信也能准时收到提醒，在服务器 `/opt/card-vault/.env` 末尾追加以下**任选一种**配置并重启容器，随后在「计划体系」页面点击「发送微信测试提醒」即可验证：
+
+- **方式 A：PushPlus 推送加（个人微信直接收公众号提醒，推荐）**
+  ```env
+  NOTIFY_PROVIDER=pushplus
+  NOTIFY_TOKEN='你的PushPlus_Token'
+  ```
+- **方式 B：Server酱（兼容 Turbo `SCT...` 与 Server酱3 `sctp...`）**
+  ```env
+  NOTIFY_PROVIDER=serverchan
+  NOTIFY_TOKEN='你的SendKey'
+  ```
+- **方式 C：企业微信群机器人 Webhook**
+  ```env
+  NOTIFY_PROVIDER=wecom
+  NOTIFY_WEBHOOK_URL='https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=你的key'
+  ```
+
+### 5. 可选：无备案域名时的高端口自签 TLS 直连（纯 TCP）
+
+如果国内服务器没有已备案域名且不便使用 VPN/组网，可在服务器为公网 IP 生成自签 TLS 证书并用 `docker-compose.tls.yml` 覆盖 `uvicorn` 启动参数（绑定高位 TCP 端口如 `18443`、开启 `COOKIE_SECURE=true`），电脑和手机浏览器直接通过 `https://<服务器IP>:18443` 加密访问。
+
+### 6. 可选：在充裕内存环境或 CI 中直接全量构建
 
 如果后续改用 ≥ 4G 内存机器或 GitHub Actions 自动构建，可直接使用内置多阶段构建的 `Dockerfile.full`（已限制 Node 堆内存为 `768MB`）：
 

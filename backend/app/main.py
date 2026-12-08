@@ -1,16 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import mimetypes
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import FileResponse
 
 from app.config import load_settings
 from app.db import init_db
-from app.routers import auth, cards, media
+from app.routers import auth, cards, credentials, media, plans
 from app.security import LoginRateLimiter
+from app.services.notifier import run_reminder_loop
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
@@ -22,7 +24,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.settings = settings
     app.state.fernet = fernet
     app.state.rate_limiter = LoginRateLimiter()
-    yield
+
+    reminder_task = asyncio.create_task(run_reminder_loop(settings))
+    try:
+        yield
+    finally:
+        reminder_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await reminder_task
 
 
 app = FastAPI(
@@ -35,6 +44,8 @@ app = FastAPI(
 
 app.include_router(auth.router)
 app.include_router(cards.router)
+app.include_router(credentials.router)
+app.include_router(plans.router)
 app.include_router(media.router)
 
 

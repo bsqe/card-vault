@@ -28,6 +28,16 @@ def _parse_positive_int(value: str | None, default: int) -> int:
     return max(1, parsed)
 
 
+def _parse_int_range(value: str | None, default: int, *, min_val: int, max_val: int) -> int:
+    if value is None or value.strip() == "":
+        return default
+    try:
+        parsed = int(value.strip())
+    except ValueError:
+        return default
+    return max(min_val, min(max_val, parsed))
+
+
 @dataclass(frozen=True)
 class Settings:
     project_root: Path
@@ -43,6 +53,11 @@ class Settings:
     max_upload_bytes: int
     max_image_width: int
     webp_quality: int
+    notify_provider: str
+    notify_token: str
+    notify_webhook_url: str
+    notify_check_seconds: int
+    notify_tz_offset_hours: int
 
 
 def _strip_wrapping_quotes(value: str) -> str:
@@ -94,5 +109,14 @@ def load_settings() -> tuple[Settings, Fernet]:
         max_upload_bytes=10 * 1024 * 1024,
         max_image_width=900,
         webp_quality=80,
+        notify_provider=_strip_wrapping_quotes(os.getenv("NOTIFY_PROVIDER", "")).lower(),
+        notify_token=_strip_wrapping_quotes(os.getenv("NOTIFY_TOKEN", "")),
+        notify_webhook_url=_strip_wrapping_quotes(os.getenv("NOTIFY_WEBHOOK_URL", "")),
+        notify_check_seconds=_parse_int_range(
+            os.getenv("NOTIFY_CHECK_SECONDS"), 300, min_val=15, max_val=3600
+        ),
+        notify_tz_offset_hours=_parse_int_range(
+            os.getenv("NOTIFY_TZ_OFFSET_HOURS"), 8, min_val=-12, max_val=14
+        ),
     )
     return settings, fernet
